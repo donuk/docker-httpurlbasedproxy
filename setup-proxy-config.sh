@@ -25,7 +25,13 @@ split_target() {
 
 generate_nginx_proxy_conf() {
     local resolver_valid="${RESOLVER_TIMEOUT:-10s}"
+    local websockets_enabled="${WEBSOCKETS:-true}"
     cat <<EOF
+map \$http_upgrade \$connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
 server {
     listen       80 default;
     resolver 127.0.0.11 valid=$resolver_valid;
@@ -47,12 +53,21 @@ EOF3
         proxy_pass \$upstream;
         proxy_pass_request_headers on;
         proxy_set_header Host \$host;
+EOF4
+        if [ "$websockets_enabled" = "true" ] || [ "$websockets_enabled" = "1" ] || [ "$websockets_enabled" = "yes" ]; then
+            cat <<EOF5
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \$connection_upgrade;
+EOF5
+        fi
+        cat <<EOF6
         proxy_connect_timeout $TIMEOUT;
         proxy_send_timeout $TIMEOUT;
         proxy_read_timeout $TIMEOUT;
         send_timeout $TIMEOUT;
     }
-EOF4
+EOF6
     }
     done
 
